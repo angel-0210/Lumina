@@ -65,6 +65,7 @@ def list_lessons(
 
 
 @lessons_router.post("", status_code=status.HTTP_202_ACCEPTED)
+@lessons_router.post("/generate", status_code=status.HTTP_202_ACCEPTED)
 def generate_lesson(req: LessonGenerateRequest, principal: AiUser, conn: DbConn):
     """Enqueue grounded scene generation for a document (returns 202 + job)."""
     return success(learning_service.generate_lesson(conn, principal, req))

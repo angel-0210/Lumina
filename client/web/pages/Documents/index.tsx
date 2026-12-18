@@ -13,6 +13,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { documentsApi, DocumentListItem, apiErrorMessage } from '../../../services/api';
 import WebLayout from '../../layouts/WebLayout';
+import SeoHead from '../../../components/SeoHead';
 
 export default function WebDocuments() {
   const [documents, setDocuments] = useState<DocumentListItem[]>([]);
@@ -173,7 +174,19 @@ export default function WebDocuments() {
 
   return (
     <WebLayout>
-      <View style={styles.container}>
+      <SeoHead
+        title="Library"
+        description="Upload and manage course documents, textbooks, lecture slides, and research papers."
+        isPrivate={true}
+      />
+      <View style={styles.container as any} {...({ className: 'lumina-docs-container' } as any)}>
+        <style>{`
+          @media (max-width: 1023px) {
+            .lumina-docs-container {
+              flex-direction: column !important;
+            }
+          }
+        `}</style>
         <View style={styles.leftPane}>
           <Text style={styles.title}>Document Library</Text>
           <Text style={styles.subtitle}>Manage your uploaded references. AI extracts nodes automatically.</Text>
@@ -369,7 +382,7 @@ const webStyles = {
     alignItems: 'center',
     justifyContent: 'center',
     transition: 'all 0.2s ease',
-    outline: 'none',
+    outlineStyle: 'none',
     minHeight: '280px',
   } as React.CSSProperties,
 };

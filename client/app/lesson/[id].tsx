@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { 
   StyleSheet, 
   Text, 
@@ -48,18 +48,49 @@ function MobileLessonPlayerScreen() {
   const [retrying, setRetrying] = useState(false);
   const [pollTimeout, setPollTimeout] = useState(false);
 
-  const fetchLesson = async (showLoading = true) => {
+  const startPollingIfNeeded = useCallback((data: Lesson) => {
+    if ((!data.scenes || data.scenes.length === 0) && data.status === 'active' && !pollRef.current && id) {
+      let pollCount = 0;
+      const maxPolls = 45; // 180s max polling limit
+      pollRef.current = setInterval(async () => {
+        pollCount++;
+        if (pollCount >= maxPolls) {
+          if (pollRef.current) {
+            clearInterval(pollRef.current);
+            pollRef.current = null;
+          }
+          setPollTimeout(true);
+          return;
+        }
+        try {
+          const updated = await learningApi.getLesson(id);
+          setLesson(updated);
+          if ((updated.scenes && updated.scenes.length > 0) || updated.status === 'failed') {
+            if (pollRef.current) {
+              clearInterval(pollRef.current);
+              pollRef.current = null;
+            }
+          }
+        } catch {
+          // Suppress transient poll error
+        }
+      }, 4000);
+    }
+  }, [id]);
+
+  const fetchLesson = useCallback(async (showLoading = true) => {
     if (!id) return;
     if (showLoading) setLoading(true);
     try {
       const data = await learningApi.getLesson(id);
       setLesson(data);
-      // If we have scenes or status is failed, stop polling.
       if ((data.scenes && data.scenes.length > 0) || data.status === 'failed') {
         if (pollRef.current) {
           clearInterval(pollRef.current);
           pollRef.current = null;
         }
+      } else {
+        startPollingIfNeeded(data);
       }
     } catch (err) {
       Alert.alert('Error', apiErrorMessage(err, 'Failed to load lesson.'));
@@ -67,7 +98,7 @@ function MobileLessonPlayerScreen() {
     } finally {
       if (showLoading) setLoading(false);
     }
-  };
+  }, [id, startPollingIfNeeded]);
 
   const handleRetry = async () => {
     if (!id) return;
@@ -83,41 +114,31 @@ function MobileLessonPlayerScreen() {
     }
   };
 
-  const fetchMedia = async () => {
+  const fetchMedia = useCallback(async () => {
     if (!id) return;
     try {
       const res = await mediaApi.list(id);
       setMediaAssets(res.items);
-    } catch (err) {
+    } catch {
       // Media fetch is non-fatal — suppress silently.
     }
-  };
+  }, [id]);
 
   useEffect(() => {
     fetchLesson(true);
     fetchMedia();
 
-    let pollCount = 0;
-    const maxPolls = 45; // 180s max polling limit (45 * 4s)
-
-    // Set up polling in case scenes are still generating
-    pollRef.current = setInterval(() => {
-      pollCount++;
-      if (pollCount >= maxPolls) {
-        if (pollRef.current) {
-          clearInterval(pollRef.current);
-          pollRef.current = null;
-        }
-        setPollTimeout(true);
-      }
-      fetchLesson(false);
-    }, 4000);
-
     return () => {
-      if (pollRef.current) clearInterval(pollRef.current);
-      if (jobPollRef.current) clearInterval(jobPollRef.current);
+      if (pollRef.current) {
+        clearInterval(pollRef.current);
+        pollRef.current = null;
+      }
+      if (jobPollRef.current) {
+        clearInterval(jobPollRef.current);
+        jobPollRef.current = null;
+      }
     };
-  }, [id]);
+  }, [id, fetchLesson, fetchMedia]);
 
   const startPollingJob = (jobId: string) => {
     if (jobPollRef.current) clearInterval(jobPollRef.current);

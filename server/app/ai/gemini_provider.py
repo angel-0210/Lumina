@@ -22,7 +22,7 @@ from .base import EmbeddingResult, GenerationResult, estimate_tokens
 logger = get_logger(__name__)
 
 _BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
-_TIMEOUT = 60.0
+_TIMEOUT = 120.0
 _IMAGE_TIMEOUT = 120.0
 
 

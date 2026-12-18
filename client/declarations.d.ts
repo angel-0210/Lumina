@@ -1,7 +1,7 @@
 declare module 'expo-router' {
   export const router: any;
-  export const useLocalSearchParams: <T = Record<string, string>>() => T;
-  export const usePathname: () => string;
+  export function useLocalSearchParams<T = any>(): T;
+  export function usePathname(): string;
   export const Stack: any;
   export const Tabs: any;
   export const Redirect: any;

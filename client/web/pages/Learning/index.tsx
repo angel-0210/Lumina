@@ -10,17 +10,22 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { learningApi, Topic, LessonListItem, apiErrorMessage } from '../../../services/api';
+import { useAppStore } from '../../../store';
+import SeoHead from '../../../components/SeoHead';
 import WebLayout from '../../layouts/WebLayout';
 
 export default function WebLearning() {
-  const [topics, setTopics] = useState<Topic[]>([]);
+  const topicsCache = useAppStore((state) => state.topicsCache);
+  const setTopicsCache = useAppStore((state) => state.setTopicsCache);
+
+  const [topics, setTopics] = useState<Topic[]>(topicsCache || []);
   const [lessons, setLessons] = useState<LessonListItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!topicsCache);
   const [error, setError] = useState<string | null>(null);
 
   const fetchLearningData = async () => {
     try {
-      setLoading(true);
+      if (!topicsCache) setLoading(true);
       setError(null);
       
       const [topicsRes, lessonsRes] = await Promise.all([
@@ -29,6 +34,7 @@ export default function WebLearning() {
       ]);
       
       setTopics(topicsRes.items);
+      setTopicsCache(topicsRes.items);
       setLessons(lessonsRes.items);
     } catch (err) {
       setError(apiErrorMessage(err, 'Failed to fetch learning content.'));
@@ -43,6 +49,11 @@ export default function WebLearning() {
 
   return (
     <WebLayout>
+      <SeoHead
+        title="Learning Center"
+        description="Explore Socratic study units, lesson modules, and interactive tutorial scenes."
+        isPrivate={true}
+      />
       <ScrollView contentContainerStyle={styles.scrollContainer} showsVerticalScrollIndicator={false}>
         <View style={styles.header}>
           <Text style={styles.title}>Learning Center</Text>
@@ -62,7 +73,14 @@ export default function WebLearning() {
             <Text style={styles.errorText}>{error}</Text>
           </View>
         ) : (
-          <View style={styles.layout}>
+          <View style={styles.layout as any} {...({ className: 'lumina-learning-layout' } as any)}>
+            <style>{`
+              @media (max-width: 1023px) {
+                .lumina-learning-layout {
+                  flex-direction: column !important;
+                }
+              }
+            `}</style>
             {/* Left Column: Topics listing */}
             <View style={styles.leftCol}>
               <Text style={styles.sectionTitle}>Extracted Topics</Text>

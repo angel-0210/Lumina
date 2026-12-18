@@ -18,6 +18,7 @@ import {
   apiErrorMessage
 } from '../../../services/api';
 import WebLayout from '../../layouts/WebLayout';
+import SeoHead from '../../../components/SeoHead';
 
 export default function WebDocumentDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -121,6 +122,11 @@ export default function WebDocumentDetail() {
 
   return (
     <WebLayout>
+      <SeoHead
+        title={doc?.title ? `${doc.title} — Document Overview` : 'Document Overview'}
+        description="View document status, extracted topics, and generated Socratic lesson units."
+        isPrivate={true}
+      />
       <ScrollView contentContainerStyle={styles.scrollContainer} showsVerticalScrollIndicator={false}>
         {/* Breadcrumb Back */}
         <TouchableOpacity style={styles.backLink} onPress={() => router.replace('/documents')}>
@@ -139,7 +145,14 @@ export default function WebDocumentDetail() {
             <Text style={styles.errorText}>{error}</Text>
           </View>
         ) : !doc ? null : (
-          <View style={styles.layout}>
+          <View style={styles.layout as any} {...({ className: 'lumina-doc-layout' } as any)}>
+            <style>{`
+              @media (max-width: 1023px) {
+                .lumina-doc-layout {
+                  flex-direction: column !important;
+                }
+              }
+            `}</style>
             {/* Left Column: Details & Extracted topics */}
             <View style={styles.leftCol}>
               <View style={styles.titleRow}>

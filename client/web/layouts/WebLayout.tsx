@@ -31,6 +31,7 @@ export default function WebLayout({ children }: WebLayoutProps) {
 
   const [hoveredTab, setHoveredTab] = useState<string | null>(null);
   const [hasRedirected, setHasRedirected] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   // Search state
   const [searchQuery, setSearchQuery] = useState('');
@@ -135,13 +136,64 @@ export default function WebLayout({ children }: WebLayoutProps) {
         ::-webkit-scrollbar-track { background: #131313; }
         ::-webkit-scrollbar-thumb { background: #2a2a2a; border-radius: 3px; }
         ::-webkit-scrollbar-thumb:hover { background: #393939; }
+
+        @media (max-width: 1023px) {
+          .lumina-sidebar {
+            transform: translateX(-100%);
+            transition: transform 0.25s ease-in-out;
+            box-shadow: 4px 0 24px rgba(0,0,0,0.6);
+          }
+          .lumina-sidebar.mobile-open {
+            transform: translateX(0) !important;
+          }
+          .lumina-main {
+            margin-left: 0 !important;
+          }
+          .lumina-header {
+            padding-left: 16px !important;
+            padding-right: 16px !important;
+          }
+          .lumina-search-bar {
+            width: 160px !important;
+          }
+          .lumina-body {
+            padding-left: 16px !important;
+            padding-right: 16px !important;
+            padding-top: 16px !important;
+          }
+          .lumina-mobile-hamburger {
+            display: flex !important;
+          }
+        }
+        @media (min-width: 1024px) {
+          .lumina-mobile-hamburger {
+            display: none !important;
+          }
+        }
       `}</style>
 
+      {/* Mobile Backdrop Overlay */}
+      {mobileMenuOpen && (
+        <TouchableOpacity
+          style={styles.mobileBackdrop as any}
+          activeOpacity={1}
+          onPress={() => setMobileMenuOpen(false)}
+        />
+      )}
+
       {/* Web Sidebar */}
-      <View style={styles.sidebar}>
+      <View
+        style={[styles.sidebar as any, mobileMenuOpen && (styles.sidebarMobileOpen as any)]}
+        {...({ className: `lumina-sidebar ${mobileMenuOpen ? 'mobile-open' : ''}` } as any)}
+      >
         <View style={styles.logoContainer}>
-          <Ionicons name="school" size={28} color="#dfb7ff" />
+          <Ionicons name="school" size={28} color="#f6f2faff" />
           <Text style={styles.logoText}>Lumina</Text>
+          {mobileMenuOpen && (
+            <TouchableOpacity style={styles.closeMobileMenuBtn} onPress={() => setMobileMenuOpen(false)}>
+              <Ionicons name="close" size={24} color="#6e748a" />
+            </TouchableOpacity>
+          )}
         </View>
 
         <View style={styles.sectionHeader}>
@@ -156,7 +208,10 @@ export default function WebLayout({ children }: WebLayoutProps) {
             return (
               <Touchable
                 key={item.path}
-                onPress={() => router.push(item.path as any)}
+                onPress={() => {
+                  setMobileMenuOpen(false);
+                  router.push(item.path as any);
+                }}
                 onMouseEnter={() => setHoveredTab(item.path)}
                 onMouseLeave={() => setHoveredTab(null)}
                 style={[
@@ -184,7 +239,10 @@ export default function WebLayout({ children }: WebLayoutProps) {
         {/* User profile footer */}
         <TouchableOpacity
           style={styles.sidebarFooter}
-          onPress={() => router.push('/settings')}
+          onPress={() => {
+            setMobileMenuOpen(false);
+            router.push('/settings');
+          }}
           activeOpacity={0.8}
         >
           <View style={styles.avatarWrapper}>
@@ -209,104 +267,114 @@ export default function WebLayout({ children }: WebLayoutProps) {
       </View>
 
       {/* Main Content Area */}
-      <View style={styles.mainContent}>
+      <View style={styles.mainContent as any} {...({ className: 'lumina-main' } as any)}>
         {/* Header toolbar */}
-        <View style={styles.header}>
-          <View style={styles.searchWrapper}>
-            <View style={styles.searchBar}>
-              <Ionicons name="search" size={16} color="#6e748a" />
-              <TextInput
-                style={styles.searchInput as any}
-                placeholder="Search concepts, documents..."
-                placeholderTextColor="#6e748a"
-                value={searchQuery}
-                onChangeText={setSearchQuery}
-                onFocus={() => searchQuery.trim() && setShowSearchDropdown(true)}
-              />
-              {searchQuery.length > 0 && (
-                <TouchableOpacity onPress={() => setSearchQuery('')}>
-                  <Ionicons name="close-circle" size={16} color="#6e748a" />
-                </TouchableOpacity>
-              )}
-            </View>
+        <View style={styles.header as any} {...({ className: 'lumina-header' } as any)}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <TouchableOpacity
+              style={styles.hamburgerBtn as any}
+              {...({ className: 'lumina-mobile-hamburger' } as any)}
+              onPress={() => setMobileMenuOpen(!mobileMenuOpen)}
+            >
+              <Ionicons name="menu" size={24} color="#dfb7ff" />
+            </TouchableOpacity>
 
-            {/* Live Search Dropdown */}
-            {showSearchDropdown && (
-              <View style={styles.searchDropdown}>
-                {searchLoading ? (
-                  <View style={styles.dropdownLoading}>
-                    <ActivityIndicator size="small" color="#dfb7ff" />
-                    <Text style={styles.dropdownLoadingText}>Searching Lumina knowledge base...</Text>
-                  </View>
-                ) : searchResults && searchResults.total_matches > 0 ? (
-                  <ScrollView style={styles.dropdownScroll} nestedScrollEnabled>
-                    {searchResults.documents.length > 0 && (
-                      <View style={styles.dropdownSection}>
-                        <Text style={styles.dropdownSectionTitle}>DOCUMENTS</Text>
-                        {searchResults.documents.map((doc) => (
-                          <TouchableOpacity
-                            key={doc.id}
-                            style={styles.dropdownItem}
-                            onPress={() => {
-                              setShowSearchDropdown(false);
-                              router.push(`/documents/${doc.id}`);
-                            }}
-                          >
-                            <Ionicons name="document-text-outline" size={16} color="#dfb7ff" />
-                            <Text style={styles.dropdownItemTitle} numberOfLines={1}>{doc.title}</Text>
-                          </TouchableOpacity>
-                        ))}
-                      </View>
-                    )}
-
-                    {searchResults.topics.length > 0 && (
-                      <View style={styles.dropdownSection}>
-                        <Text style={styles.dropdownSectionTitle}>TOPICS</Text>
-                        {searchResults.topics.map((top) => (
-                          <TouchableOpacity
-                            key={top.id}
-                            style={styles.dropdownItem}
-                            onPress={() => {
-                              setShowSearchDropdown(false);
-                              router.push(`/mastery/${top.id}`);
-                            }}
-                          >
-                            <Ionicons name="school-outline" size={16} color="#dfb7ff" />
-                            <View style={{ flex: 1 }}>
-                              <Text style={styles.dropdownItemTitle} numberOfLines={1}>{top.title}</Text>
-                              <Text style={styles.dropdownItemSub} numberOfLines={1}>{top.document_title}</Text>
-                            </View>
-                          </TouchableOpacity>
-                        ))}
-                      </View>
-                    )}
-
-                    {searchResults.chunks.length > 0 && (
-                      <View style={styles.dropdownSection}>
-                        <Text style={styles.dropdownSectionTitle}>CONTENT MATCHES</Text>
-                        {searchResults.chunks.map((chk) => (
-                          <TouchableOpacity
-                            key={chk.id}
-                            style={styles.dropdownItem}
-                            onPress={() => {
-                              setShowSearchDropdown(false);
-                              router.push(`/documents/${chk.document_id}`);
-                            }}
-                          >
-                            <Ionicons name="text-outline" size={16} color="#a0a5c0" />
-                            <Text style={styles.dropdownItemSub} numberOfLines={2}>{chk.content}</Text>
-                          </TouchableOpacity>
-                        ))}
-                      </View>
-                    )}
-                  </ScrollView>
-                ) : (
-                  <View style={styles.dropdownEmpty}>
-                    <Text style={styles.dropdownEmptyText}>No matching documents or topics found.</Text>
-                  </View>
+            <View style={styles.searchWrapper}>
+              <View style={styles.searchBar as any} {...({ className: 'lumina-search-bar' } as any)}>
+                <Ionicons name="search" size={16} color="#6e748a" />
+                <TextInput
+                  style={styles.searchInput as any}
+                  placeholder="Search..."
+                  placeholderTextColor="#6e748a"
+                  value={searchQuery}
+                  onChangeText={setSearchQuery}
+                  onFocus={() => searchQuery.trim() && setShowSearchDropdown(true)}
+                />
+                {searchQuery.length > 0 && (
+                  <TouchableOpacity onPress={() => setSearchQuery('')}>
+                    <Ionicons name="close-circle" size={16} color="#6e748a" />
+                  </TouchableOpacity>
                 )}
               </View>
-            )}
+
+              {/* Live Search Dropdown */}
+              {showSearchDropdown && (
+                <View style={styles.searchDropdown}>
+                  {searchLoading ? (
+                    <View style={styles.dropdownLoading}>
+                      <ActivityIndicator size="small" color="#dfb7ff" />
+                      <Text style={styles.dropdownLoadingText}>Searching Lumina knowledge base...</Text>
+                    </View>
+                  ) : searchResults && searchResults.total_matches > 0 ? (
+                    <ScrollView style={styles.dropdownScroll} nestedScrollEnabled>
+                      {searchResults.documents.length > 0 && (
+                        <View style={styles.dropdownSection}>
+                          <Text style={styles.dropdownSectionTitle}>DOCUMENTS</Text>
+                          {searchResults.documents.map((doc) => (
+                            <TouchableOpacity
+                              key={doc.id}
+                              style={styles.dropdownItem}
+                              onPress={() => {
+                                setShowSearchDropdown(false);
+                                router.push(`/documents/${doc.id}`);
+                              }}
+                            >
+                              <Ionicons name="document-text-outline" size={16} color="#dfb7ff" />
+                              <Text style={styles.dropdownItemTitle} numberOfLines={1}>{doc.title}</Text>
+                            </TouchableOpacity>
+                          ))}
+                        </View>
+                      )}
+
+                      {searchResults.topics.length > 0 && (
+                        <View style={styles.dropdownSection}>
+                          <Text style={styles.dropdownSectionTitle}>TOPICS</Text>
+                          {searchResults.topics.map((top) => (
+                            <TouchableOpacity
+                              key={top.id}
+                              style={styles.dropdownItem}
+                              onPress={() => {
+                                setShowSearchDropdown(false);
+                                router.push(`/mastery/${top.id}`);
+                              }}
+                            >
+                              <Ionicons name="school-outline" size={16} color="#dfb7ff" />
+                              <View style={{ flex: 1 }}>
+                                <Text style={styles.dropdownItemTitle} numberOfLines={1}>{top.title}</Text>
+                                <Text style={styles.dropdownItemSub} numberOfLines={1}>{top.document_title}</Text>
+                              </View>
+                            </TouchableOpacity>
+                          ))}
+                        </View>
+                      )}
+
+                      {searchResults.chunks.length > 0 && (
+                        <View style={styles.dropdownSection}>
+                          <Text style={styles.dropdownSectionTitle}>CONTENT MATCHES</Text>
+                          {searchResults.chunks.map((chk) => (
+                            <TouchableOpacity
+                              key={chk.id}
+                              style={styles.dropdownItem}
+                              onPress={() => {
+                                setShowSearchDropdown(false);
+                                router.push(`/documents/${chk.document_id}`);
+                              }}
+                            >
+                              <Ionicons name="text-outline" size={16} color="#a0a5c0" />
+                              <Text style={styles.dropdownItemSub} numberOfLines={2}>{chk.content}</Text>
+                            </TouchableOpacity>
+                          ))}
+                        </View>
+                      )}
+                    </ScrollView>
+                  ) : (
+                    <View style={styles.dropdownEmpty}>
+                      <Text style={styles.dropdownEmptyText}>No matching documents or topics found.</Text>
+                    </View>
+                  )}
+                </View>
+              )}
+            </View>
           </View>
 
           <View style={styles.toolbarActions}>
@@ -331,7 +399,7 @@ export default function WebLayout({ children }: WebLayoutProps) {
         </View>
 
         {/* Page Content */}
-        <View style={styles.pageBody}>{children}</View>
+        <View style={styles.pageBody as any} {...({ className: 'lumina-body' } as any)}>{children}</View>
       </View>
 
       {/* Global Modals */}
@@ -372,6 +440,32 @@ const styles = StyleSheet.create({
     flexDirection: 'column',
     paddingVertical: 24,
   },
+  sidebarMobileOpen: {
+    transform: [{ translateX: 0 }] as any,
+    zIndex: 300,
+  },
+  mobileBackdrop: {
+    position: 'fixed' as any,
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0, 0, 0, 0.65)',
+    zIndex: 250,
+  },
+  closeMobileMenuBtn: {
+    marginLeft: 'auto',
+    padding: 4,
+  },
+  hamburgerBtn: {
+    padding: 6,
+    borderRadius: 8,
+    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    borderWidth: 1,
+    borderColor: 'rgba(245, 248, 255, 0.08)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
   logoContainer: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -382,7 +476,7 @@ const styles = StyleSheet.create({
   logoText: {
     fontSize: 24,
     fontWeight: '700',
-    color: '#dfb7ff',
+    color: '#fbf9fcff',
     letterSpacing: -0.5,
   },
   sectionHeader: {
@@ -424,7 +518,7 @@ const styles = StyleSheet.create({
     color: '#d1c1d7',
   },
   navLabelActive: {
-    color: '#dfb7ff',
+    color: '#faf9fbff',
     fontWeight: '600',
   },
   activeIndicator: {

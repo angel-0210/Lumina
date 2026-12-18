@@ -16,6 +16,7 @@ import { useAppStore } from '../../../store';
 import { profileApi, apiErrorMessage } from '../../../services/api';
 import WebLayout from '../../layouts/WebLayout';
 import ProUpgradeModal from '../../../components/ProUpgradeModal';
+import SeoHead from '../../../components/SeoHead';
 
 export default function WebSettings() {
   const user = useAppStore((state) => state.user);
@@ -161,6 +162,11 @@ export default function WebSettings() {
 
   return (
     <WebLayout>
+      <SeoHead
+        title="Settings"
+        description="Manage your workspace preferences, personal profile, and Lumina membership tier."
+        isPrivate={true}
+      />
       <ScrollView contentContainerStyle={styles.scrollContainer} showsVerticalScrollIndicator={false}>
         <View style={styles.header}>
           <Text style={styles.title}>Workspace Settings</Text>

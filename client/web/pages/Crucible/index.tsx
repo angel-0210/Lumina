@@ -21,6 +21,7 @@ import {
   apiErrorMessage
 } from '../../../services/api';
 import WebLayout from '../../layouts/WebLayout';
+import SeoHead from '../../../components/SeoHead';
 
 export default function WebCrucible() {
   const [sessions, setSessions] = useState<CrucibleSessionListItem[]>([]);
@@ -194,7 +195,20 @@ export default function WebCrucible() {
 
   return (
     <WebLayout>
-      <View style={styles.container}>
+      <SeoHead
+        title="Concept Crucible"
+        description="Adaptive Socratic assessment engine to interrogate reasoning and measure conceptual mastery."
+        isPrivate={true}
+      />
+      <View style={styles.container as any} {...({ className: 'lumina-crucible-container' } as any)}>
+        <style>{`
+          @media (max-width: 1023px) {
+            .lumina-crucible-container {
+              flex-direction: column !important;
+              height: auto !important;
+            }
+          }
+        `}</style>
         
         {/* Left Panel: Conversation History */}
         <View style={styles.leftPane}>
@@ -621,7 +635,7 @@ const styles = StyleSheet.create({
     color: '#e2e2e2',
     padding: 12,
     fontSize: 13,
-    outline: 'none',
+    outlineStyle: 'none',
   } as any,
   difficultyGrid: {
     flexDirection: 'row',

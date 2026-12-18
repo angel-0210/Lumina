@@ -506,7 +506,7 @@ export const learningApi = {
 
   generateLesson: (documentId: string, sceneCount = 5, focus = ''): Promise<LessonGenerateResponse> =>
     client
-      .post('/lessons', { documentId, sceneCount, focus })
+      .post('/lessons/generate', { documentId, sceneCount, focus })
       .then((r) => r.data),
 
   retryLesson: (lessonId: string): Promise<LessonGenerateResponse> =>

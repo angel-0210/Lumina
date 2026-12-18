@@ -20,6 +20,18 @@ interface AppState {
   /** True once the initial session-restore attempt has completed. */
   sessionRestored: boolean;
 
+  // Cache state
+  dashboardCache: any | null;
+  topicsCache: any[] | null;
+  documentsCache: any[] | null;
+  lessonsCache: Record<string, any>;
+  
+  setDashboardCache: (data: any) => void;
+  setTopicsCache: (topics: any[]) => void;
+  setDocumentsCache: (docs: any[]) => void;
+  setLessonCache: (lessonId: string, lesson: any) => void;
+  invalidateCache: () => void;
+
   // Actions
   setAuth: (accessToken: string, refreshToken: string | null, user: AuthUser) => void;
   clearAuth: () => void;
@@ -75,30 +87,71 @@ export const useAppStore = create<AppState>((set) => ({
   user: null,
   sessionRestored: false,
 
+  // Cache state initializers
+  dashboardCache: null,
+  topicsCache: null,
+  documentsCache: null,
+  lessonsCache: {},
+
+  setDashboardCache: (data) => set({ dashboardCache: data }),
+  setTopicsCache: (topics) => set({ topicsCache: topics }),
+  setDocumentsCache: (docs) => set({ documentsCache: docs }),
+  setLessonCache: (lessonId, lesson) => set((state) => ({
+    lessonsCache: { ...state.lessonsCache, [lessonId]: lesson },
+  })),
+  invalidateCache: () => set({
+    dashboardCache: null,
+    topicsCache: null,
+    documentsCache: null,
+    lessonsCache: {},
+  }),
+
   setAuth: (accessToken, refreshToken, user) => {
     set({ accessToken, refreshToken, user });
     persistAuth(accessToken, refreshToken, user);
   },
 
   clearAuth: () => {
-    set({ accessToken: null, refreshToken: null, user: null });
+    set({
+      accessToken: null,
+      refreshToken: null,
+      user: null,
+      dashboardCache: null,
+      topicsCache: null,
+      documentsCache: null,
+      lessonsCache: {},
+    });
     clearPersistedAuth();
   },
 
   setSessionRestored: () => set({ sessionRestored: true }),
 
   // ── Legacy ────────────────────────────────────────────────────────────────
-  // Kept for compatibility with any remaining call sites; prefer setAuth.
   setUserId: (userId) => {
     if (!userId) {
-      set({ accessToken: null, refreshToken: null, user: null });
+      set({
+        accessToken: null,
+        refreshToken: null,
+        user: null,
+        dashboardCache: null,
+        topicsCache: null,
+        documentsCache: null,
+        lessonsCache: {},
+      });
       clearPersistedAuth();
     }
-    // If a plain userId is set without tokens, no-op on the real auth fields.
   },
 
   resetAppState: () => {
-    set({ accessToken: null, refreshToken: null, user: null });
+    set({
+      accessToken: null,
+      refreshToken: null,
+      user: null,
+      dashboardCache: null,
+      topicsCache: null,
+      documentsCache: null,
+      lessonsCache: {},
+    });
     clearPersistedAuth();
   },
 }));

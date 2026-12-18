@@ -18,47 +18,15 @@ interface ProUpgradeModalProps {
 }
 
 export default function ProUpgradeModal({ visible, onClose }: ProUpgradeModalProps) {
-  const user = useAppStore((state) => state.user);
-  const accessToken = useAppStore((state) => state.accessToken);
-  const refreshToken = useAppStore((state) => state.refreshToken);
-  const setAuth = useAppStore((state) => state.setAuth);
-
-  const [loading, setLoading] = useState(false);
-  const [success, setSuccess] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const isAlreadyPro = user?.subscription?.toLowerCase() === 'pro' || user?.subscription?.toLowerCase() === 'enterprise';
-
-  const handleUpgrade = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const updatedProfile = await subscriptionApi.upgrade('pro');
-      if (accessToken && user) {
-        setAuth(accessToken, refreshToken, {
-          ...user,
-          subscription: updatedProfile.subscription,
-        });
-      }
-      setSuccess(true);
-    } catch (err) {
-      setError(apiErrorMessage(err, 'We could not complete your upgrade. Please try again.'));
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const handleClose = () => {
-    setSuccess(false);
-    setError(null);
     onClose();
   };
 
   const features = [
-    { title: 'VEO AI Video Generation', desc: 'Create animated 3D/visual scenes for your lessons.' },
-    { title: 'AI Imagen Illustrations', desc: 'Generate high-res diagrams and conceptual artwork.' },
-    { title: '100MB Upload Limits', desc: 'Process massive textbooks, lecture notes, and papers.' },
-    { title: 'High-Priority RAG Indexing', desc: 'Faster chunking, vector embedding, and response times.' },
+    { title: 'VEO AI Video Generation', desc: 'Create animated visual scenes for your study units.' },
+    { title: 'AI Imagen Illustrations', desc: 'Generate high-res conceptual diagrams and artwork.' },
+    { title: '100MB Upload Limits', desc: 'Process massive textbooks, lecture notes, and research papers.' },
+    { title: 'High-Priority RAG Indexing', desc: 'Faster chunking, vector embedding, and real-time response.' },
     { title: 'Advanced Crucible Analytics', desc: 'Detailed mastery tracking and examiner insights.' },
   ];
 
@@ -69,81 +37,47 @@ export default function ProUpgradeModal({ visible, onClose }: ProUpgradeModalPro
           {/* Header */}
           <View style={styles.headerRow}>
             <View style={styles.badgeRow}>
-              <Ionicons name="sparkles" size={20} color="#dfb7ff" />
-              <Text style={styles.badgeText}>LUMINA PRO</Text>
+              <Ionicons name="sparkles" size={18} color="#dfb7ff" />
+              <Text style={styles.badgeText}>COMING SOON</Text>
             </View>
-            <TouchableOpacity onPress={handleClose} disabled={loading}>
+            <TouchableOpacity onPress={handleClose} activeOpacity={0.7} accessibilityLabel="Close modal">
               <Ionicons name="close-circle-outline" size={24} color="#6e748a" />
             </TouchableOpacity>
           </View>
 
-          {success ? (
-            <View style={styles.statusBox}>
-              <Ionicons name="checkmark-circle" size={56} color="#408175" />
-              <Text style={styles.statusTitle}>Welcome to Lumina Pro!</Text>
-              <Text style={styles.statusSubtitle}>
-                Your subscription has been activated. Enjoy unlimited AI media generation and expanded limits.
-              </Text>
-              <TouchableOpacity style={styles.primaryBtn} onPress={handleClose}>
-                <Text style={styles.primaryBtnText}>Explore Pro Features</Text>
-              </TouchableOpacity>
-            </View>
-          ) : isAlreadyPro ? (
-            <View style={styles.statusBox}>
-              <Ionicons name="ribbon-outline" size={48} color="#dfb7ff" />
-              <Text style={styles.statusTitle}>You are a Pro Member</Text>
-              <Text style={styles.statusSubtitle}>
-                Your account already has full access to Lumina Pro features.
-              </Text>
-              <TouchableOpacity style={styles.primaryBtn} onPress={handleClose}>
-                <Text style={styles.primaryBtnText}>Close</Text>
-              </TouchableOpacity>
-            </View>
-          ) : (
-            <View style={styles.contentBox}>
-              <Text style={styles.headline}>Supercharge Your Socratic Learning</Text>
-              <Text style={styles.subheadline}>
-                Unlock cutting-edge AI video generation, image diagrams, and priority processing.
-              </Text>
-
-              {/* Feature List */}
-              <View style={styles.featureList}>
-                {features.map((item, i) => (
-                  <View key={i} style={styles.featureRow}>
-                    <Ionicons name="checkmark-circle-outline" size={20} color="#dfb7ff" />
-                    <View style={styles.featureTexts}>
-                      <Text style={styles.featureTitle}>{item.title}</Text>
-                      <Text style={styles.featureDesc}>{item.desc}</Text>
-                    </View>
-                  </View>
-                ))}
+          <View style={styles.contentBox}>
+            <View style={styles.comingSoonHeader}>
+              <Ionicons name="rocket-outline" size={32} color="#dfb7ff" />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.headline}>Lumina Pro Features</Text>
+                <Text style={styles.subheadline}>
+                  Pro subscriptions are coming soon. We are actively expanding tier capabilities and media features.
+                </Text>
               </View>
-
-              {error && (
-                <View style={styles.errorBanner}>
-                  <Ionicons name="alert-circle-outline" size={18} color="#ffb4ab" />
-                  <Text style={styles.errorText}>{error}</Text>
-                </View>
-              )}
-
-              {/* Upgrade Trigger */}
-              <TouchableOpacity
-                style={styles.primaryBtn}
-                onPress={handleUpgrade}
-                disabled={loading}
-                activeOpacity={0.85}
-              >
-                {loading ? (
-                  <ActivityIndicator color="#131313" />
-                ) : (
-                  <>
-                    <Ionicons name="sparkles" size={18} color="#131313" />
-                    <Text style={styles.primaryBtnText}>Upgrade to Pro — Instant Access</Text>
-                  </>
-                )}
-              </TouchableOpacity>
             </View>
-          )}
+
+            {/* Feature List */}
+            <View style={styles.featureList}>
+              {features.map((item, i) => (
+                <View key={i} style={styles.featureRow}>
+                  <Ionicons name="time-outline" size={18} color="#dfb7ff" />
+                  <View style={styles.featureTexts}>
+                    <Text style={styles.featureTitle}>{item.title}</Text>
+                    <Text style={styles.featureDesc}>{item.desc}</Text>
+                  </View>
+                </View>
+              ))}
+            </View>
+
+            {/* Simple Close Button */}
+            <TouchableOpacity
+              style={styles.primaryBtn}
+              onPress={handleClose}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.primaryBtnText}>Got it, Close</Text>
+            </TouchableOpacity>
+          </View>
         </View>
       </View>
     </Modal>
@@ -192,6 +126,11 @@ const styles = StyleSheet.create({
   },
   contentBox: {
     gap: 16,
+  },
+  comingSoonHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
   },
   headline: {
     fontSize: 20,

@@ -13,31 +13,33 @@ import { router } from 'expo-router';
 import { useAppStore } from '../../../store';
 import { dashboardApi, DashboardData, apiErrorMessage } from '../../../services/api';
 import WebLayout from '../../layouts/WebLayout';
+import SeoHead from '../../../components/SeoHead';
 
 export default function WebDashboard() {
   const user = useAppStore((state) => state.user);
   const sessionRestored = useAppStore((state) => state.sessionRestored);
   const accessToken = useAppStore((state) => state.accessToken);
   
-  const [data, setData] = useState<DashboardData | null>(null);
-  const [loading, setLoading] = useState(true);
+  const dashboardCache = useAppStore((state) => state.dashboardCache);
+  const setDashboardCache = useAppStore((state) => state.setDashboardCache);
+
+  const [data, setData] = useState<DashboardData | null>(dashboardCache);
+  const [loading, setLoading] = useState(!dashboardCache);
   const [error, setError] = useState<string | null>(null);
   const [fetchAttempts, setFetchAttempts] = useState(0);
   const MAX_RETRY_ATTEMPTS = 3;
 
-  const fetchDashboardData = async () => {
+  const fetchDashboardData = async (showLoading = true) => {
     try {
-      // Safety guard: prevent infinite retry loops
       if (fetchAttempts >= MAX_RETRY_ATTEMPTS) {
         setError('Unable to load dashboard after multiple attempts. Please refresh the page.');
         setLoading(false);
         return;
       }
 
-      setLoading(true);
+      if (showLoading && !data) setLoading(true);
       setError(null);
       
-      // Extra validation: ensure token exists before making request
       const token = useAppStore.getState().accessToken;
       if (!token) {
         setError('Authentication required. Please log in again.');
@@ -46,8 +48,6 @@ export default function WebDashboard() {
       }
 
       const res = await dashboardApi.get();
-      
-      // Validate response structure before setting state
       if (!res) {
         setError('Received empty response from server. Please try again.');
         setLoading(false);
@@ -55,12 +55,12 @@ export default function WebDashboard() {
       }
 
       setData(res);
-      setFetchAttempts(0); // Reset on success
+      setDashboardCache(res);
+      setFetchAttempts(0);
     } catch (err) {
       setFetchAttempts(prev => prev + 1);
       const errorMsg = apiErrorMessage(err, 'Failed to retrieve dashboard details.');
       setError(errorMsg);
-      console.error('[Dashboard] Fetch error on attempt', fetchAttempts + 1, ':', err);
     } finally {
       setLoading(false);
     }
@@ -126,6 +126,11 @@ export default function WebDashboard() {
 
   return (
     <WebLayout>
+      <SeoHead
+        title="Dashboard"
+        description="Your personal Socratic learning dashboard, active focus sessions, and mastery overview."
+        isPrivate={true}
+      />
       <ScrollView contentContainerStyle={styles.scrollContainer} showsVerticalScrollIndicator={false}>
         {/* Upper Greeting Header */}
         <View style={styles.header}>
@@ -157,13 +162,25 @@ export default function WebDashboard() {
             <Ionicons name="alert-circle" size={36} color="#ffb4ab" />
             <Text style={styles.errorTitle}>Error Loading Dashboard</Text>
             <Text style={styles.errorText}>{error}</Text>
-            <TouchableOpacity style={styles.retryButton} onPress={fetchDashboardData}>
+            <TouchableOpacity style={styles.retryButton} onPress={() => fetchDashboardData()}>
               <Text style={styles.retryButtonText}>Try Again</Text>
             </TouchableOpacity>
           </View>
         ) : (
           /* Bento Grid */
-          <View style={styles.bentoGrid}>
+          <View style={styles.bentoGrid as any} {...({ className: 'lumina-bento-grid' } as any)}>
+            <style>{`
+              @media (max-width: 1023px) {
+                .lumina-bento-grid {
+                  flex-direction: column !important;
+                }
+                .lumina-dash-header {
+                  flex-direction: column !important;
+                  align-items: flex-start !important;
+                  gap: 16px !important;
+                }
+              }
+            `}</style>
             
             {/* Left section (Continue & Recents) */}
             <View style={styles.bentoLeft}>
@@ -213,17 +230,13 @@ export default function WebDashboard() {
                   </View>
 
                   <View style={styles.heroIllustrationWrapper}>
-                    <Image
-                      alt="Process Visualization"
-                      style={styles.heroIllustration as any}
-                      source={{
-                        uri: 'https://lh3.googleusercontent.com/aida-public/AB6AXuBCfJoQECEdv0pkb8bxVAU9yGqjzWcuwgPWd-CcKMbZSIWt8d5FANtf-7HLfRulzN49S1BJPfALSzfiv3IMHM5ltXEJBc9KxSCaQG9SRFR129Dyiax5k87Py7sb_vFpy7x2wsmOrmrDcSfI_nYFvHTgMBaELd1ekfVUIcO_lKI0VQPk1uF5Hml_b_Q2ZRm_8ROg1sOO-Hf4_e8hha66DCjIkdsasdQgioBcFIJClsqG82BE3dD6LVv1',
-                      }}
-                    />
+                    <View style={styles.heroIconBadge}>
+                      <Ionicons name="sparkles-outline" size={36} color="#dfb7ff" />
+                    </View>
                   </View>
                 </View>
 
-                {/* Emerald progress bar line */}
+                {/* Progress bar line */}
                 <View style={styles.heroProgressTrack}>
                   <View
                     style={[
@@ -331,7 +344,9 @@ export default function WebDashboard() {
                   <View style={styles.assessmentTextWrapper}>
                     <Text style={styles.assessmentLabel}>AI Assessment</Text>
                     <Text style={styles.assessmentText}>
-                      Comprehension is solid in Concurrency topics. Review needed for virtual memory paging and cache hits.
+                      {data?.masterySummary && data.masterySummary.length > 0
+                        ? `Strongest comprehension in ${data.masterySummary[0].subject}. Complete Crucible turns to track concept evolution.`
+                        : 'No subjects evaluated yet. Complete a Concept Crucible assessment to generate your comprehension report.'}
                     </Text>
                   </View>
                 </View>
@@ -339,45 +354,50 @@ export default function WebDashboard() {
                 {/* Graph Visualization */}
                 <View style={styles.graphViewport}>
                   <View style={webStyles.dotGridOverlay as any} />
-                  <svg 
-                    style={{
-                      position: 'absolute',
-                      left: 0,
-                      top: 0,
-                      width: '100%',
-                      height: '100%',
-                    } as any}
-                  >
-                    <line x1="50%" y1="20%" x2="25%" y2="50%" stroke="rgba(64, 129, 117, 0.4)" strokeWidth="1.5" />
-                    <line x1="50%" y1="20%" x2="75%" y2="50%" stroke="rgba(255, 191, 0, 0.4)" strokeWidth="1.5" />
-                    <line x1="25%" y1="50%" x2="50%" y2="80%" stroke="rgba(154, 140, 160, 0.2)" strokeWidth="1.5" />
-                    <line x1="75%" y1="50%" x2="50%" y2="80%" stroke="rgba(154, 140, 160, 0.2)" strokeWidth="1.5" />
-                  </svg>
-                  
-                  <View style={styles.graphContainer}>
-                    <View style={styles.nodeRow}>
-                      <View style={[styles.graphNode, styles.nodeMastered]}>
-                        <View style={[styles.nodeIndicator, styles.indicatorMastered]} />
-                        <Text style={styles.nodeText}>CPU Sched</Text>
+                  {data?.masterySummary && data.masterySummary.length > 0 ? (
+                    <>
+                      <svg 
+                        style={{
+                          position: 'absolute',
+                          left: 0,
+                          top: 0,
+                          width: '100%',
+                          height: '100%',
+                        } as any}
+                      >
+                        <line x1="50%" y1="20%" x2="25%" y2="50%" stroke="rgba(64, 129, 117, 0.4)" strokeWidth="1.5" />
+                        <line x1="50%" y1="20%" x2="75%" y2="50%" stroke="rgba(255, 191, 0, 0.4)" strokeWidth="1.5" />
+                      </svg>
+                      
+                      <View style={styles.graphContainer}>
+                        <View style={styles.nodeRow}>
+                          <View style={[styles.graphNode, styles.nodeMastered]}>
+                            <View style={[styles.nodeIndicator, styles.indicatorMastered]} />
+                            <Text style={styles.nodeText} numberOfLines={1}>
+                              {data.masterySummary[0]?.subject || 'Unit 1'}
+                            </Text>
+                          </View>
+                        </View>
+                        {data.masterySummary.length > 1 && (
+                          <View style={styles.nodeRowBetween}>
+                            <View style={[styles.graphNode, styles.nodeReviewing]}>
+                              <View style={[styles.nodeIndicator, styles.indicatorReviewing]} />
+                              <Text style={styles.nodeText} numberOfLines={1}>
+                                {data.masterySummary[1]?.subject || 'Unit 2'}
+                              </Text>
+                            </View>
+                          </View>
+                        )}
                       </View>
+                    </>
+                  ) : (
+                    <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 20 }}>
+                      <Ionicons name="git-network-outline" size={36} color="#353b50" />
+                      <Text style={{ color: '#6e748a', fontSize: 12, marginTop: 8, textAlign: 'center' }}>
+                        No concept map generated yet.
+                      </Text>
                     </View>
-                    <View style={styles.nodeRowBetween}>
-                      <View style={[styles.graphNode, styles.nodeMastered]}>
-                        <View style={[styles.nodeIndicator, styles.indicatorMastered]} />
-                        <Text style={styles.nodeText}>Threads</Text>
-                      </View>
-                      <View style={[styles.graphNode, styles.nodeReviewing]}>
-                        <View style={[styles.nodeIndicator, styles.indicatorReviewing]} />
-                        <Text style={styles.nodeText}>Paging</Text>
-                      </View>
-                    </View>
-                    <View style={styles.nodeRow}>
-                      <View style={[styles.graphNode, styles.nodeLocked]}>
-                        <View style={[styles.nodeIndicator, styles.indicatorLocked]} />
-                        <Text style={styles.nodeText}>I/O Systems</Text>
-                      </View>
-                    </View>
-                  </View>
+                  )}
                 </View>
 
                 <TouchableOpacity
@@ -649,12 +669,20 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   heroIllustrationWrapper: {
-    width: 140,
-    height: 140,
-    borderRadius: 12,
+    width: 80,
+    height: 80,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  heroIconBadge: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: 'rgba(223, 183, 255, 0.1)',
     borderWidth: 1,
-    borderColor: 'rgba(245, 248, 255, 0.08)',
-    overflow: 'hidden',
+    borderColor: 'rgba(223, 183, 255, 0.25)',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   heroIllustration: {
     width: '100%',

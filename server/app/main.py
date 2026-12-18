@@ -115,6 +115,8 @@ def create_app() -> FastAPI:
         "http://localhost:8000",
         "http://localhost:19006",
         "http://localhost:8081",
+        "http://localhost:8082",
+        "http://127.0.0.1:8082",
     ]
     for default_origin in default_origins:
         if default_origin not in allowed_origins:
@@ -123,6 +125,7 @@ def create_app() -> FastAPI:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=allowed_origins,
+        allow_origin_regex=r"https?://(localhost|127\.0\.0\.1)(:\d+)?",
         allow_credentials=True,
         allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"],
         allow_headers=["Content-Type", "Authorization", "X-Requested-With", "X-Request-ID", "Accept"],

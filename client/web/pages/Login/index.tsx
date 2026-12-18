@@ -12,6 +12,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useAppStore } from '../../../store';
 import { authApi, apiErrorMessage } from '../../../services/api';
+import SeoHead from '../../../components/SeoHead';
 
 export default function WebLogin() {
   const setAuth = useAppStore((state) => state.setAuth);
@@ -115,6 +116,11 @@ export default function WebLogin() {
 
   return (
     <View style={styles.container}>
+      <SeoHead
+        title="Sign In"
+        description="Log in to Lumina to access your personalized Socratic learning workspace and documents."
+        isPrivate={false}
+      />
       <style>{`
         body {
           background-color: #131313 !important;
@@ -183,7 +189,7 @@ export default function WebLogin() {
               keyboardType="email-address"
               autoCapitalize="none"
             />
-            {emailError && <Text style={styles.fieldError}>{emailError}</Text>}
+            {!!emailError && <Text style={styles.fieldError}>{emailError}</Text>}
           </View>
 
           <View style={styles.field}>
@@ -197,7 +203,7 @@ export default function WebLogin() {
               onChangeText={setPassword}
               autoCapitalize="none"
             />
-            {passwordError && <Text style={styles.fieldError}>{passwordError}</Text>}
+            {!!passwordError && <Text style={styles.fieldError}>{passwordError}</Text>}
           </View>
 
           {/* Remember Me and Forgot Password */}

@@ -217,7 +217,7 @@ export default function WebSignup() {
                   value={fullName}
                   onChangeText={setFullName}
                 />
-                {nameError && <Text style={styles.fieldError}>{nameError}</Text>}
+                {!!nameError && <Text style={styles.fieldError}>{nameError}</Text>}
               </View>
 
               <View style={styles.field}>
@@ -231,7 +231,7 @@ export default function WebSignup() {
                   keyboardType="email-address"
                   autoCapitalize="none"
                 />
-                {emailError && <Text style={styles.fieldError}>{emailError}</Text>}
+                {!!emailError && <Text style={styles.fieldError}>{emailError}</Text>}
               </View>
 
               <View style={styles.field}>
@@ -245,7 +245,7 @@ export default function WebSignup() {
                   onChangeText={setPassword}
                   autoCapitalize="none"
                 />
-                {passwordError && <Text style={styles.fieldError}>{passwordError}</Text>}
+                {!!passwordError && <Text style={styles.fieldError}>{passwordError}</Text>}
               </View>
 
               {/* Quick Fill Test Email */}

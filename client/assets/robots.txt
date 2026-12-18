@@ -1,0 +1,15 @@
+User-agent: *
+Allow: /
+Allow: /landing
+Allow: /login
+Allow: /signup
+
+Disallow: /dashboard
+Disallow: /documents/*
+Disallow: /lesson/*
+Disallow: /crucible/*
+Disallow: /mastery/*
+Disallow: /analytics
+Disallow: /settings
+
+Sitemap: https://lumina.ai/sitemap.xml

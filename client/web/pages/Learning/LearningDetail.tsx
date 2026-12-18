@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import {
   StyleSheet,
   Text,
@@ -20,6 +20,7 @@ import {
   MediaAsset
 } from '../../../services/api';
 import WebLayout from '../../layouts/WebLayout';
+import SeoHead from '../../../components/SeoHead';
 
 export default function WebLessonPlayer() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -39,7 +40,37 @@ export default function WebLessonPlayer() {
   const [retrying, setRetrying] = useState(false);
   const [pollTimeout, setPollTimeout] = useState(false);
 
-  const fetchLesson = async (showLoading = true) => {
+  const startPollingIfNeeded = useCallback((data: Lesson) => {
+    if ((!data.scenes || data.scenes.length === 0) && data.status === 'active' && !pollRef.current && id) {
+      let pollCount = 0;
+      const maxPolls = 45;
+      pollRef.current = setInterval(async () => {
+        pollCount++;
+        if (pollCount >= maxPolls) {
+          if (pollRef.current) {
+            clearInterval(pollRef.current);
+            pollRef.current = null;
+          }
+          setPollTimeout(true);
+          return;
+        }
+        try {
+          const updated = await learningApi.getLesson(id);
+          setLesson(updated);
+          if ((updated.scenes && updated.scenes.length > 0) || updated.status === 'failed') {
+            if (pollRef.current) {
+              clearInterval(pollRef.current);
+              pollRef.current = null;
+            }
+          }
+        } catch {
+          // Suppress transient poll error
+        }
+      }, 4000);
+    }
+  }, [id]);
+
+  const fetchLesson = useCallback(async (showLoading = true) => {
     if (!id) return;
     if (showLoading) setLoading(true);
     try {
@@ -50,6 +81,8 @@ export default function WebLessonPlayer() {
           clearInterval(pollRef.current);
           pollRef.current = null;
         }
+      } else {
+        startPollingIfNeeded(data);
       }
     } catch (err) {
       alert(apiErrorMessage(err, 'Failed to retrieve lesson.'));
@@ -57,7 +90,7 @@ export default function WebLessonPlayer() {
     } finally {
       if (showLoading) setLoading(false);
     }
-  };
+  }, [id, startPollingIfNeeded]);
 
   const handleRetry = async () => {
     if (!id) return;
@@ -73,7 +106,7 @@ export default function WebLessonPlayer() {
     }
   };
 
-  const fetchMedia = async () => {
+  const fetchMedia = useCallback(async () => {
     if (!id) return;
     try {
       const res = await mediaApi.list(id);
@@ -81,33 +114,23 @@ export default function WebLessonPlayer() {
     } catch {
       // Suppress silent media fetch failures
     }
-  };
+  }, [id]);
 
   useEffect(() => {
     fetchLesson(true);
     fetchMedia();
 
-    let pollCount = 0;
-    const maxPolls = 45; // 180s max polling limit (45 * 4s)
-
-    // Poll for scenes if not generated yet
-    pollRef.current = setInterval(() => {
-      pollCount++;
-      if (pollCount >= maxPolls) {
-        if (pollRef.current) {
-          clearInterval(pollRef.current);
-          pollRef.current = null;
-        }
-        setPollTimeout(true);
-      }
-      fetchLesson(false);
-    }, 4000);
-
     return () => {
-      if (pollRef.current) clearInterval(pollRef.current);
-      if (jobPollRef.current) clearInterval(jobPollRef.current);
+      if (pollRef.current) {
+        clearInterval(pollRef.current);
+        pollRef.current = null;
+      }
+      if (jobPollRef.current) {
+        clearInterval(jobPollRef.current);
+        jobPollRef.current = null;
+      }
     };
-  }, [id]);
+  }, [id, fetchLesson, fetchMedia]);
 
   const startPollingJob = (jobId: string) => {
     if (jobPollRef.current) clearInterval(jobPollRef.current);
@@ -256,6 +279,11 @@ export default function WebLessonPlayer() {
 
   return (
     <WebLayout>
+      <SeoHead
+        title={lesson?.title ? `${lesson.title} — Lesson Player` : 'Lesson Player'}
+        description="Interactive Socratic study unit with lightweight animated components and conceptual narration."
+        isPrivate={true}
+      />
       <View style={styles.container}>
         {/* Top Controls Header */}
         <View style={styles.playerHeader}>
@@ -282,7 +310,15 @@ export default function WebLessonPlayer() {
         </View>
 
         {/* Viewport Core split */}
-        <View style={styles.viewportSplit}>
+        <View style={styles.viewportSplit as any} {...({ className: 'lumina-viewport-split' } as any)}>
+          <style>{`
+            @media (max-width: 1023px) {
+              .lumina-viewport-split {
+                flex-direction: column !important;
+                height: auto !important;
+              }
+            }
+          `}</style>
           
           {/* Left panel: Visual frame */}
           <View style={styles.viewportVisual}>
