@@ -2,21 +2,22 @@
 
 buildscript {
   repositories {
-    mavenCentral()
     google()
+    mavenCentral()
   }
   dependencies {
         classpath 'com.google.gms:google-services:4.4.4'
     classpath('com.android.tools.build:gradle')
     classpath('com.facebook.react:react-native-gradle-plugin')
-    classpath('org.jetbrains.kotlin:kotlin-gradle-plugin')
+    def kotlinVersion = findProperty('android.kotlinVersion')
+    classpath(kotlinVersion ? "org.jetbrains.kotlin:kotlin-gradle-plugin:$kotlinVersion" : 'org.jetbrains.kotlin:kotlin-gradle-plugin')
   }
 }
 
 allprojects {
   repositories {
-    mavenCentral()
     google()
+    mavenCentral()
     maven { url 'https://www.jitpack.io' }
   }
 }
