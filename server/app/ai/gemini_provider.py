@@ -23,8 +23,8 @@ from .base import EmbeddingResult, GenerationResult, estimate_tokens
 logger = get_logger(__name__)
 
 _BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
-_TIMEOUT = 120.0
-_IMAGE_TIMEOUT = 120.0
+_TIMEOUT = 45.0
+_IMAGE_TIMEOUT = 45.0
 
 
 def _require_key() -> str:
@@ -47,8 +47,8 @@ def generate_text(
     model: Optional[str] = None,
 ) -> GenerationResult:
     api_key = _require_key()
-    model = model or settings.gemini_model
-    url = f"{_BASE_URL}/models/{model}:generateContent"
+    primary_model = model or settings.gemini_model
+    candidate_models = list(dict.fromkeys([primary_model, "gemini-3.5-flash", "gemini-3.5-flash-lite"]))
 
     generation_config: dict[str, Any] = {
         "temperature": temperature,
@@ -64,29 +64,48 @@ def generate_text(
     }
 
     _RETRYABLE_STATUS = {429, 500, 502, 503, 504}
-    max_attempts = 3
-    resp = None
-    for attempt in range(1, max_attempts + 1):
-        try:
-            with httpx.Client(timeout=_TIMEOUT) as client:
-                resp = client.post(url, headers=_headers(api_key), json=body)
-        except httpx.HTTPError as exc:
-            logger.warning("gemini generate transport error (attempt %s/%s): %s", attempt, max_attempts, exc)
-            if attempt == max_attempts:
-                raise ServiceUnavailableError("Unable to reach the AI service.") from exc
-            time.sleep(1.5 * attempt)
-            continue
+    _FALLBACK_STATUS = {404, 429, 500, 502, 503, 504}
+    resp: Optional[httpx.Response] = None
+    last_exc: Optional[httpx.HTTPError] = None
+    used_model = primary_model
 
-        if resp.status_code in _RETRYABLE_STATUS and attempt < max_attempts:
-            logger.warning("gemini generate returned %s (attempt %s/%s), retrying...", resp.status_code, attempt, max_attempts)
-            time.sleep(1.5 * attempt)
-            continue
-        break
+    for cand in candidate_models:
+        url = f"{_BASE_URL}/models/{cand}:generateContent"
+        used_model = cand
+        resp = None
+        last_exc = None
+        for attempt in range(1, 3):
+            try:
+                with httpx.Client(timeout=_TIMEOUT) as client:
+                    resp = client.post(url, headers=_headers(api_key), json=body)
+            except httpx.HTTPError as exc:
+                last_exc = exc
+                logger.warning("gemini generate transport error (%s attempt %s/2): %s", cand, attempt, exc)
+                if attempt < 2:
+                    time.sleep(1.0)
+                continue
 
-    assert resp is not None
+            if resp.status_code < 400:
+                break
+            if resp.status_code in _RETRYABLE_STATUS and attempt < 2:
+                logger.warning("gemini generate returned %s (%s attempt %s/2), retrying...", resp.status_code, cand, attempt)
+                time.sleep(1.0)
+                continue
+            break
+
+        if resp is not None and resp.status_code < 400:
+            break
+        if resp is not None and resp.status_code not in _FALLBACK_STATUS:
+            break
+        logger.warning("gemini model %s unavailable (status=%s), trying next fallback...", cand, resp.status_code if resp is not None else "transport_error")
+
+    if resp is None:
+        raise ServiceUnavailableError("Unable to reach the AI service.") from last_exc
     if resp.status_code >= 400:
         logger.warning("gemini generate returned %s", resp.status_code)
         raise ProviderError("The AI service returned an error.")
+
+    model = used_model
 
     data = resp.json()
     text = _extract_text(data)
