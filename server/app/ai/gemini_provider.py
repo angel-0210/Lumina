@@ -9,6 +9,7 @@ the URL) so it never lands in request logs.
 from __future__ import annotations
 
 import base64
+import time
 from dataclasses import dataclass
 from typing import Any, Optional
 
@@ -62,13 +63,27 @@ def generate_text(
         "generationConfig": generation_config,
     }
 
-    try:
-        with httpx.Client(timeout=_TIMEOUT) as client:
-            resp = client.post(url, headers=_headers(api_key), json=body)
-    except httpx.HTTPError as exc:
-        logger.warning("gemini generate transport error: %s", exc)
-        raise ServiceUnavailableError("Unable to reach the AI service.") from exc
+    _RETRYABLE_STATUS = {429, 500, 502, 503, 504}
+    max_attempts = 3
+    resp = None
+    for attempt in range(1, max_attempts + 1):
+        try:
+            with httpx.Client(timeout=_TIMEOUT) as client:
+                resp = client.post(url, headers=_headers(api_key), json=body)
+        except httpx.HTTPError as exc:
+            logger.warning("gemini generate transport error (attempt %s/%s): %s", attempt, max_attempts, exc)
+            if attempt == max_attempts:
+                raise ServiceUnavailableError("Unable to reach the AI service.") from exc
+            time.sleep(1.5 * attempt)
+            continue
 
+        if resp.status_code in _RETRYABLE_STATUS and attempt < max_attempts:
+            logger.warning("gemini generate returned %s (attempt %s/%s), retrying...", resp.status_code, attempt, max_attempts)
+            time.sleep(1.5 * attempt)
+            continue
+        break
+
+    assert resp is not None
     if resp.status_code >= 400:
         logger.warning("gemini generate returned %s", resp.status_code)
         raise ProviderError("The AI service returned an error.")
