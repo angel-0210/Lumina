@@ -48,7 +48,17 @@ def generate_text(
 ) -> GenerationResult:
     api_key = _require_key()
     primary_model = model or settings.gemini_model
-    candidate_models = list(dict.fromkeys([primary_model, "gemini-3.5-flash", "gemini-3.5-flash-lite"]))
+    candidate_models = list(
+        dict.fromkeys(
+            [
+                primary_model,
+                "gemini-3.5-flash",
+                "gemini-3.1-flash-lite",
+                "gemini-flash-lite-latest",
+                "gemini-3.5-flash-lite",
+            ]
+        )
+    )
 
     generation_config: dict[str, Any] = {
         "temperature": temperature,
