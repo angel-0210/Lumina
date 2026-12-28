@@ -252,7 +252,24 @@ def generate_scenes_job(
                 focus=focus,
                 scene_count=scene_count,
             )
-            ctx.progress(80, "Composing lesson scenes")
+            ctx.progress(70, "Composing lesson visuals")
+            existing_by_idx = {
+                row.get("scene_index"): (row.get("visual_data") or {})
+                for row in (learning_repo.list_scenes(conn, session_id) or [])
+            }
+            enriched_scenes = []
+            for index, scene in enumerate(result.scenes):
+                try:
+                    enriched = ai_service.enrich_scene_visual(
+                        scene,
+                        existing_visual_data=existing_by_idx.get(index),
+                    )
+                except Exception as exc:
+                    logger.warning("scene %s visual enrichment failed, keeping text fallback: %s", index, exc)
+                    enriched = scene
+                enriched_scenes.append(enriched)
+
+            ctx.progress(85, "Composing lesson scenes")
             scene_rows = [
                 {
                     "scene_index": index,
@@ -261,7 +278,7 @@ def generate_scenes_job(
                     "visual_type": scene.visual_type,
                     "visual_data": scene.visual_data,
                 }
-                for index, scene in enumerate(result.scenes)
+                for index, scene in enumerate(enriched_scenes)
             ]
             learning_repo.replace_scenes(conn, session_id, scene_rows)
             if result.title:

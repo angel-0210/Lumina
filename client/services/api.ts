@@ -702,6 +702,19 @@ export const mediaApi = {
 
   getJobStatus: (jobId: string): Promise<JobStatusResponse> =>
     client.get(`/jobs/${jobId}`).then((r) => r.data),
+
+  getCapabilities: async (): Promise<{ imageGenerationEnabled: boolean; veo: boolean }> => {
+    try {
+      const resp = await axios.get(`${BASE_URL}/health/ready`, { timeout: 5000 });
+      const providers = resp.data?.data?.providers || {};
+      return {
+        imageGenerationEnabled: Boolean(providers.imageGenerationEnabled),
+        veo: Boolean(providers.veo),
+      };
+    } catch {
+      return { imageGenerationEnabled: false, veo: false };
+    }
+  },
 };
 
 // ─── Global Search ────────────────────────────────────────────────────────────

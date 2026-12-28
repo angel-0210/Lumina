@@ -21,11 +21,17 @@ import {
 } from '../../../services/api';
 import WebLayout from '../../layouts/WebLayout';
 import SeoHead from '../../../components/SeoHead';
+import { DiagramRenderer } from '../../../components/DiagramRenderer';
 
 export default function WebLessonPlayer() {
   const { id } = useLocalSearchParams<{ id: string }>();
   
   const [lesson, setLesson] = useState<Lesson | null>(null);
+  const [capabilities, setCapabilities] = useState({ imageGenerationEnabled: false, veo: false });
+
+  useEffect(() => {
+    mediaApi.getCapabilities().then(setCapabilities);
+  }, []);
   const [loading, setLoading] = useState(true);
   const [currentSceneIndex, setCurrentSceneIndex] = useState(0);
   
@@ -375,6 +381,8 @@ export default function WebLessonPlayer() {
                         })}
                       </View>
                     </View>
+                  ) : visualData?.diagram?.nodes?.length ? (
+                    <DiagramRenderer diagram={visualData.diagram} />
                   ) : (
                     /* Default Visual Placeholder */
                     <View style={styles.placeholderBox}>
@@ -395,7 +403,8 @@ export default function WebLessonPlayer() {
                   )}
 
                   {/* Generate Button Overlay */}
-                  {(currentScene.visualType === 'animation' || currentScene.visualType === 'diagram') && (
+                  {((currentScene.visualType === 'animation' && capabilities.veo) ||
+                    (currentScene.visualType === 'diagram' && capabilities.imageGenerationEnabled)) && (
                     <TouchableOpacity
                       style={styles.generateBtn}
                       onPress={() => handleGenerateVisual(currentSceneIndex, currentScene)}

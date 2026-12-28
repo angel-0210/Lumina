@@ -118,8 +118,15 @@ class Settings(BaseModel):
     # -- Gemini (text generation + embeddings) ------------------------------
     gemini_api_key: Optional[str] = None
     gemini_model: str = "gemini-3.5-flash"
+    gemini_fallback_models: tuple[str, ...] = (
+        "gemini-3.5-flash",
+        "gemini-3.1-flash-lite",
+        "gemini-flash-lite-latest",
+    )
     gemini_embedding_model: str = "gemini-embedding-001"
     gemini_image_model: str = "gemini-3.1-flash-image"
+    image_generation_enabled: bool = False
+    text_primary_provider: str = "groq"
     embedding_dim: int = 1536
 
     # -- VEO (video generation) ---------------------------------------------
@@ -267,8 +274,11 @@ def _build_settings() -> Settings:
         groq_model=_get("GROQ_MODEL", "openai/gpt-oss-120b"),
         gemini_api_key=_get("GEMINI_API_KEY"),
         gemini_model=_get("GEMINI_MODEL", "gemini-3.5-flash"),
+        gemini_fallback_models=tuple(_get_list("GEMINI_FALLBACK_MODELS") or ["gemini-3.5-flash", "gemini-3.1-flash-lite", "gemini-flash-lite-latest"]),
         gemini_embedding_model=_get("GEMINI_EMBEDDING_MODEL", "gemini-embedding-001"),
         gemini_image_model=_get("GEMINI_IMAGE_MODEL", "gemini-3.1-flash-image"),
+        image_generation_enabled=_get_bool("IMAGE_GENERATION_ENABLED", False),
+        text_primary_provider=(_get("TEXT_PRIMARY_PROVIDER", "groq") or "groq").lower(),
         embedding_dim=_get_int("EMBEDDING_DIM", 1536),
         veo_enabled=_get_bool("VEO_ENABLED", False),
         veo_api_key=_get("VEO_API_KEY"),

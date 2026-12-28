@@ -21,6 +21,7 @@ from sqlalchemy.engine import Connection
 
 from app.ai import gemini_provider, groq_provider, prompts
 from app.ai.base import GenerationResult, RetrievedChunk
+from app.ai.diagram_spec import sanitize_svg, validate_diagram_spec
 from app.ai.rag import assemble_context, retrieve, source_labels
 from app.core.config import settings
 from app.core.logging import get_logger
@@ -38,9 +39,21 @@ def _generate_text(
     max_output_tokens: int = 2048,
     json_mode: bool = False,
 ) -> GenerationResult:
-    """Generate text using Groq if configured, with automatic fallback to Gemini."""
-    if settings.groq_configured:
-        try:
+    """Generate text using the env-configured primary provider, with automatic fallback."""
+    use_gemini_first = settings.text_primary_provider == "gemini"
+    if use_gemini_first:
+        if settings.gemini_configured:
+            try:
+                return gemini_provider.generate_text(
+                    system_prompt=system_prompt,
+                    user_prompt=user_prompt,
+                    temperature=temperature,
+                    max_output_tokens=max_output_tokens,
+                    json_mode=json_mode,
+                )
+            except Exception as exc:
+                logger.warning("Gemini text generation failed, falling back to Groq: %s", exc)
+        if settings.groq_configured:
             return groq_provider.generate_text(
                 system_prompt=system_prompt,
                 user_prompt=user_prompt,
@@ -48,8 +61,18 @@ def _generate_text(
                 max_output_tokens=max_output_tokens,
                 json_mode=json_mode,
             )
-        except Exception as exc:
-            logger.warning("Groq text generation failed, falling back to Gemini: %s", exc)
+    else:
+        if settings.groq_configured:
+            try:
+                return groq_provider.generate_text(
+                    system_prompt=system_prompt,
+                    user_prompt=user_prompt,
+                    temperature=temperature,
+                    max_output_tokens=max_output_tokens,
+                    json_mode=json_mode,
+                )
+            except Exception as exc:
+                logger.warning("Groq text generation failed, falling back to Gemini: %s", exc)
     return gemini_provider.generate_text(
         system_prompt=system_prompt,
         user_prompt=user_prompt,
@@ -279,6 +302,118 @@ def generate_scenes(
             )
         )
     return ScenesResult(title=fallback_title, scenes=fallback_scenes)
+
+
+_DIAGRAM_SYSTEM_PROMPT = (
+    "You are a technical diagram designer. Output ONLY valid JSON matching:\n"
+    '{"title": "...", "layout": "flow", '
+    '"nodes": [{"id": "n1", "label": "Short Label", "x": 150, "y": 225}], '
+    '"edges": [{"from": "n1", "to": "n2", "label": "relates"}]}\n'
+    "Rules: 3 to 6 nodes, coordinates within x:[60..740], y:[60..390], "
+    "concise labels (<= 30 chars). No markdown, no prose."
+)
+
+
+def enrich_scene_visual(
+    scene: SceneOut,
+    *,
+    existing_visual_data: Optional[dict[str, Any]] = None,
+) -> SceneOut:
+    """Populate a visual scene's visual_data (hybrid image -> diagram JSON -> text).
+
+    Isolated per scene so a single failure never fails the lesson. Reuses cached
+    visual_data (diagram/svg/imageUrl) when present.
+    """
+    merged: dict[str, Any] = dict(scene.visual_data or {})
+    if existing_visual_data:
+        for key in ("diagram", "svg", "imageUrl"):
+            if existing_visual_data.get(key) and not merged.get(key):
+                merged[key] = existing_visual_data[key]
+
+    # Sanitize any pre-existing SVG
+    if merged.get("svg"):
+        cleaned_svg = sanitize_svg(str(merged["svg"]))
+        if cleaned_svg:
+            merged["svg"] = cleaned_svg
+        else:
+            merged.pop("svg", None)
+
+    # Validate any pre-existing diagram spec
+    if merged.get("diagram"):
+        valid_diag = validate_diagram_spec(merged["diagram"])
+        if valid_diag:
+            merged["diagram"] = valid_diag
+        else:
+            merged.pop("diagram", None)
+
+    # Cache hit: already has a usable visual
+    if merged.get("imageUrl") or merged.get("diagram") or merged.get("svg"):
+        return SceneOut(
+            title=scene.title,
+            narration=scene.narration,
+            visual_type=scene.visual_type,
+            visual_data=merged,
+        )
+
+    if scene.visual_type not in ("diagram", "animation"):
+        return scene
+
+    # 1. Optional paid image generation when explicitly enabled
+    if settings.image_generation_enabled and settings.gemini_configured:
+        try:
+            from app.integrations import cloudinary_client
+
+            prompt = build_image_prompt(
+                f"{scene.title}: {merged.get('hint') or scene.narration[:240]}",
+                scene.narration[:400],
+            )
+            img = gemini_provider.generate_image(prompt)
+            if settings.cloudinary_configured:
+                uploaded = cloudinary_client.upload_media(img.image_bytes, resource_type="image")
+                merged["imageUrl"] = uploaded.url
+                return SceneOut(
+                    title=scene.title,
+                    narration=scene.narration,
+                    visual_type=scene.visual_type,
+                    visual_data=merged,
+                )
+        except Exception as exc:
+            logger.warning("Scene image generation failed for %r, falling back to diagram: %s", scene.title, exc)
+
+    # 2. Free-tier structured diagram spec (JSON nodes + edges)
+    try:
+        prompt = (
+            f"Concept: {scene.title}\n"
+            f"Hint: {merged.get('hint', '')}\n"
+            f"Explanation: {scene.narration[:600]}"
+        )
+        res = _generate_text(
+            system_prompt=_DIAGRAM_SYSTEM_PROMPT,
+            user_prompt=prompt,
+            temperature=0.3,
+            max_output_tokens=800,
+            json_mode=True,
+        )
+        raw_diag = _parse_json_object(res.text)
+        valid_diag = validate_diagram_spec(raw_diag)
+        if valid_diag:
+            merged["diagram"] = valid_diag
+            return SceneOut(
+                title=scene.title,
+                narration=scene.narration,
+                visual_type="diagram",
+                visual_data=merged,
+            )
+    except Exception as exc:
+        logger.warning("Scene diagram spec generation failed for %r, falling back to text: %s", scene.title, exc)
+
+    # 3. Graceful text-only fallback
+    return SceneOut(
+        title=scene.title,
+        narration=scene.narration,
+        visual_type="text",
+        visual_data=merged,
+    )
 
 
 # --------------------------------------------------------------------------- #

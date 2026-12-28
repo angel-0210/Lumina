@@ -78,6 +78,8 @@ def _resolve_lesson_document(
 def generate_image(
     conn: Connection, principal: AuthPrincipal, req: ImageGenerateRequest
 ) -> ImageGenerateResponse:
+    if not settings.image_generation_enabled:
+        raise ServiceUnavailableError("Image generation is disabled on this tier.")
     if not settings.gemini_configured:
         raise ServiceUnavailableError("Image generation is not configured.")
     if not settings.cloudinary_configured:

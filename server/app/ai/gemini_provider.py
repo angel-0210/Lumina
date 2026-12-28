@@ -48,17 +48,7 @@ def generate_text(
 ) -> GenerationResult:
     api_key = _require_key()
     primary_model = model or settings.gemini_model
-    candidate_models = list(
-        dict.fromkeys(
-            [
-                primary_model,
-                "gemini-3.5-flash",
-                "gemini-3.1-flash-lite",
-                "gemini-flash-lite-latest",
-                "gemini-3.5-flash-lite",
-            ]
-        )
-    )
+    candidate_models = list(dict.fromkeys([primary_model, *settings.gemini_fallback_models]))
 
     generation_config: dict[str, Any] = {
         "temperature": temperature,
@@ -238,12 +228,27 @@ def generate_image(
     }
 
 
-    try:
-        with httpx.Client(timeout=_IMAGE_TIMEOUT) as client:
-            resp = client.post(url, headers=_headers(api_key), json=body)
-    except httpx.HTTPError as exc:
-        logger.warning("gemini image generate transport error: %s", exc)
-        raise ServiceUnavailableError("Unable to reach the image service.") from exc
+    resp: Optional[httpx.Response] = None
+    last_exc: Optional[httpx.HTTPError] = None
+    for attempt in range(1, 3):
+        try:
+            with httpx.Client(timeout=30.0) as client:
+                resp = client.post(url, headers=_headers(api_key), json=body)
+        except httpx.HTTPError as exc:
+            last_exc = exc
+            logger.warning("gemini image generate transport error (attempt %s/2): %s", attempt, exc)
+            if attempt < 2:
+                time.sleep(1.0 * attempt)
+            continue
+
+        if resp.status_code in {429, 500, 502, 503, 504} and attempt < 2:
+            logger.warning("gemini image generate returned %s (attempt %s/2), retrying...", resp.status_code, attempt)
+            time.sleep(1.0 * attempt)
+            continue
+        break
+
+    if resp is None:
+        raise ServiceUnavailableError("Unable to reach the image service.") from last_exc
 
     if resp.status_code >= 400:
         # Fallback to imagen-3.0-generate-002 predict if primary model failed

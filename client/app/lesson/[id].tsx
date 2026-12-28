@@ -23,6 +23,7 @@ import {
   MediaAsset 
 } from '../../services/api';
 import WebLessonPlayer from '../../web/pages/Learning/LearningDetail';
+import { DiagramRenderer } from '../../components/DiagramRenderer';
 
 export default function LessonPlayerScreen() {
   if (Platform.OS === 'web') {
@@ -39,6 +40,11 @@ function MobileLessonPlayerScreen() {
   
   // Media asset integration
   const [mediaAssets, setMediaAssets] = useState<MediaAsset[]>([]);
+  const [capabilities, setCapabilities] = useState({ imageGenerationEnabled: false, veo: false });
+
+  useEffect(() => {
+    mediaApi.getCapabilities().then(setCapabilities);
+  }, []);
   const [generatingSceneIndex, setGeneratingSceneIndex] = useState<number | null>(null);
   const [generatingKind, setGeneratingKind] = useState<'image' | 'video' | null>(null);
   const [generationProgress, setGenerationProgress] = useState<number>(0);
@@ -391,6 +397,8 @@ function MobileLessonPlayerScreen() {
                     })}
                   </View>
                 </View>
+              ) : visualData?.diagram?.nodes?.length ? (
+                <DiagramRenderer diagram={visualData.diagram} />
               ) : (
                 /* Standard Icon Viewport */
                 <View style={styles.iconVisualBox}>
@@ -413,7 +421,8 @@ function MobileLessonPlayerScreen() {
               )}
 
               {/* Generate AI Media Button Overlay */}
-              {(currentScene.visualType === 'animation' || currentScene.visualType === 'diagram') && (
+              {((currentScene.visualType === 'animation' && capabilities.veo) ||
+                (currentScene.visualType === 'diagram' && capabilities.imageGenerationEnabled)) && (
                 <TouchableOpacity 
                   style={styles.aiGenerateButton}
                   onPress={() => handleGenerateVisual(currentSceneIndex, currentScene)}

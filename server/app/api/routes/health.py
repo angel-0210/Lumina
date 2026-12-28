@@ -41,6 +41,7 @@ def readiness():
                 "gemini": settings.gemini_configured,
                 "cloudinary": settings.cloudinary_configured,
                 "veo": settings.veo_configured,
+                "imageGenerationEnabled": settings.image_generation_enabled,
             },
         }
     )
